@@ -17,10 +17,16 @@
 <div class="grid">
     {% for post in posts %}
     <div class="post">
-        {% set is_video = post.file_url.endswith('.mp4') or post.file_url.endswith('.webm') %}
-        <img src="{{ post.preview_url }}" alt="post" onclick="preview('{{ post.file_url }}', '{{ 'video' if is_video else 'image' }}')" style="cursor: pointer;">
+        {% set file_url = post.file_url if post.file_url else "" %}
+        {% set preview_url = post.preview_url if post.preview_url else "" %}
+        {% set post_id = post.id if post.id else "0" %}
+        {% set post_tags = post.tags if post.tags else "" %}
+
+        {% set is_video = file_url.endswith('.mp4') or file_url.endswith('.webm') %}
+        <img src="{{ preview_url }}" alt="post" onclick="preview('{{ file_url }}', '{{ 'video' if is_video else 'image' }}')" style="cursor: pointer;">
         <div class="actions">
-            <button onclick="downloadSingle('{{ post.file_url }}', '{{ post.id }}{{ post.file_url[post.file_url.rfind('.'):] }}', '{{ post.tags }}')">Download</button>
+            {% set ext = file_url[file_url.rfind('.'):] if '.' in file_url else "" %}
+            <button onclick="downloadSingle('{{ file_url }}', '{{ post_id }}{{ ext }}', '{{ post_tags }}')">Download</button>
         </div>
     </div>
     {% endfor %}
