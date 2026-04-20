@@ -14,6 +14,6 @@ COPY . .
 # Ensure download directory exists
 RUN mkdir -p downloads
 
-EXPOSE 8080
+EXPOSE 8070
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8070"]

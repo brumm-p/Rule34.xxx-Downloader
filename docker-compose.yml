@@ -3,7 +3,7 @@ services:
     build: .
     image: pancake:local
     ports:
-      - "8080:8080"
+      - "8070:8070"
     env_file:
       - .env
     volumes:
