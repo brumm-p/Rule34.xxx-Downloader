@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Rule34 Downloader{% endblock %}</title>
+    <link rel="icon" href="/static/favicon.ico">
+    <style>
+        :root {
+            --r34-green: #aae0aa;
+            --r34-dark-green: #1d721d;
+            --r34-bg: #ffffff;
+            --r34-header: #80c080;
+            --r34-orange: #ff6600;
+        }
+        body {
+            font-family: Verdana, Arial, Helvetica, sans-serif;
+            background-color: var(--r34-bg);
+            margin: 0;
+            padding: 0;
+            font-size: 12px;
+        }
+        header {
+            background-color: var(--r34-header);
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            border-bottom: 2px solid var(--r34-dark-green);
+        }
+        #logo {
+            font-weight: bold;
+            font-size: 24px;
+            color: #000;
+            text-decoration: none;
+            margin-right: 20px;
+        }
+        #logo span {
+            color: var(--r34-dark-green);
+        }
+        nav {
+            flex-grow: 1;
+        }
+        nav a {
+            margin-right: 15px;
+            color: #000;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        nav a:hover {
+            text-decoration: underline;
+        }
+        .container {
+            padding: 20px;
+        }
+        .search-box {
+            background-color: var(--r34-green);
+            padding: 10px;
+            border: 1px solid var(--r34-dark-green);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        input[type="text"] {
+            padding: 5px;
+            border: 1px solid #777;
+            width: 300px;
+        }
+        button {
+            padding: 5px 15px;
+            background-color: #eee;
+            border: 1px solid #777;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #ddd;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+        }
+        .post {
+            border: 1px solid #ccc;
+            padding: 5px;
+            text-align: center;
+            background-color: #f8f8f8;
+            position: relative;
+        }
+        .post img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto 5px;
+        }
+        .post .actions {
+            margin-top: 5px;
+        }
+        /* Modal for preview */
+        #preview-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+        }
+        #preview-content {
+            max-width: 90%;
+            max-height: 90%;
+        }
+        #preview-content img, #preview-content video {
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .folder-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-decoration: none;
+            color: #000;
+            padding: 10px;
+            border: 1px solid transparent;
+        }
+        .folder-item:hover {
+            background-color: #eee;
+            border-color: #ccc;
+        }
+        .folder-icon {
+            font-size: 48px;
+            margin-bottom: 5px;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <a href="/" id="logo">Rule<span>34</span></a>
+        <nav>
+            <a href="/search">Posts</a>
+            <a href="/gallery">Gallery</a>
+            <a href="/logout">Logout</a>
+        </nav>
+        <div style="font-size: 10px;">
+            Logged in as {{ request.session.username if request.session.username else 'Admin' }}
+        </div>
+    </header>
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <div id="preview-modal">
+        <span class="close">&times;</span>
+        <div id="preview-content"></div>
+    </div>
+
+    <script>
+        const modal = document.getElementById("preview-modal");
+        const closeBtn = document.getElementsByClassName("close")[0];
+        const previewContent = document.getElementById("preview-content");
+
+        function preview(url, type) {
+            previewContent.innerHTML = '';
+            if (type === 'video') {
+                const video = document.createElement('video');
+                video.src = url;
+                video.controls = true;
+                video.autoplay = true;
+                previewContent.appendChild(video);
+            } else {
+                const img = document.createElement('img');
+                img.src = url;
+                previewContent.appendChild(img);
+            }
+            modal.style.display = "flex";
+        }
+
+        closeBtn.onclick = function() {
+            modal.style.display = "none";
+            previewContent.innerHTML = '';
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+                previewContent.innerHTML = '';
+            }
+        }
+
+        async function downloadSingle(url, filename, tags) {
+            const formData = new FormData();
+            formData.append('url', url);
+            formData.append('filename', filename);
+            formData.append('tags', tags);
+
+            const response = await fetch('/download/single', {
+                method: 'POST',
+                body: formData
+            });
+            const result = await response.json();
+            if (result.success) {
+                alert('Downloaded to: ' + result.path);
+            } else {
+                alert('Download failed');
+            }
+        }
+
+        async function downloadBulk(tags) {
+            if (!tags) {
+                alert('Please enter tags first');
+                return;
+            }
+            const limit = document.getElementById('bulk-limit').value;
+            const formData = new FormData();
+            formData.append('tags', tags);
+            formData.append('limit', limit);
+
+            const btn = event.target;
+            const originalText = btn.innerText;
+            btn.innerText = 'Downloading...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/download/bulk', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert('Downloaded ' + result.count + ' files.');
+                } else {
+                    alert('Download failed');
+                }
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
