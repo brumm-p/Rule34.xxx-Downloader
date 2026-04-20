@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Gallery: /{{ subpath }}</h2>
+
+<div class="search-box" style="flex-direction: column; align-items: flex-start;">
+    <div style="display: flex; gap: 20px;">
+        <form action="/mkdir" method="post" style="display: flex; gap: 5px;">
+            <input type="hidden" name="subpath" value="{{ subpath }}">
+            <input type="text" name="folder_name" placeholder="New Folder Name" style="width: 150px;">
+            <button type="submit">Create Folder</button>
+        </form>
+
+        <form action="/upload" method="post" enctype="multipart/form-data" style="display: flex; gap: 5px;">
+            <input type="hidden" name="subpath" value="{{ subpath }}">
+            <input type="file" name="file" required>
+            <button type="submit">Upload File</button>
+        </form>
+    </div>
+</div>
+
+<div class="grid">
+    {% if subpath %}
+    <div class="post">
+        <a href="/gallery?subpath={{ parent if parent else '' }}" class="folder-item">
+            <div class="folder-icon">📁</div>
+            <div>.. (Parent)</div>
+        </a>
+    </div>
+    {% endif %}
+
+    {% for item in items %}
+    <div class="post">
+        {% if item.is_dir %}
+        <a href="/gallery?subpath={{ item.path }}" class="folder-item">
+            <div class="folder-icon">📁</div>
+            <div style="word-break: break-all;">{{ item.name }}</div>
+        </a>
+        {% else %}
+            {% set ext = item.name[item.name.rfind('.'):].lower() %}
+            {% set is_video = ext in ['.mp4', '.webm'] %}
+            {% set is_image = ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp'] %}
+
+            {% if is_image %}
+            <img src="/files/{{ item.path }}" alt="{{ item.name }}" onclick="preview('/files/{{ item.path }}', 'image')" style="cursor: pointer; max-height: 150px;">
+            {% elif is_video %}
+            <div class="folder-icon" onclick="preview('/files/{{ item.path }}', 'video')" style="cursor: pointer;">🎬</div>
+            {% else %}
+            <div class="folder-icon">📄</div>
+            {% endif %}
+
+            <div style="font-size: 10px; word-break: break-all; margin-top: 5px;">{{ item.name }}</div>
+            <div class="actions">
+                <a href="/files/{{ item.path }}" download><button>Save</button></a>
+            </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

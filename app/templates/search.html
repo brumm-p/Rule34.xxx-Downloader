@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="search-box" style="flex-direction: column; align-items: flex-start;">
+    <form action="/search" method="get" style="display: flex; gap: 10px; width: 100%;">
+        <input type="text" name="tags" placeholder="Tags (e.g. overwatch mercy)" value="{{ tags }}">
+        <button type="submit">Search</button>
+    </form>
+
+    <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center;">
+        <span>Bulk Download current tags:</span>
+        <input type="number" id="bulk-limit" value="100" style="width: 60px; padding: 5px;">
+        <button onclick="downloadBulk('{{ tags }}')">Start Bulk Download</button>
+    </div>
+</div>
+
+<div class="grid">
+    {% for post in posts %}
+    <div class="post">
+        {% set is_video = post.file_url.endswith('.mp4') or post.file_url.endswith('.webm') %}
+        <img src="{{ post.preview_url }}" alt="post" onclick="preview('{{ post.file_url }}', '{{ 'video' if is_video else 'image' }}')" style="cursor: pointer;">
+        <div class="actions">
+            <button onclick="downloadSingle('{{ post.file_url }}', '{{ post.id }}{{ post.file_url[post.file_url.rfind('.'):] }}', '{{ post.tags }}')">Download</button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if posts %}
+<div style="margin-top: 20px; text-align: center;">
+    {% if pid > 0 %}
+    <a href="/search?tags={{ tags }}&pid={{ pid - 1 }}"><button>Previous Page</button></a>
+    {% endif %}
+    <a href="/search?tags={{ tags }}&pid={{ pid + 1 }}"><button>Next Page</button></a>
+</div>
+{% endif %}
+
+{% endblock %}
