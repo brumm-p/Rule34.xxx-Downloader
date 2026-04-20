@@ -1,6 +1,7 @@
 services:
   web:
     build: .
+    image: pancake:local
     ports:
       - "8080:8080"
     env_file:
