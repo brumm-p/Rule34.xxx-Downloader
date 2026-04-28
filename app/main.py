@@ -6,12 +6,16 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from dotenv import load_dotenv
 import shutil
-from typing import Optional
+from typing import Optional, List, Dict
 from pathlib import Path
+import asyncio
 
 from app.services.r34 import Rule34API, download_file
 
 load_dotenv()
+
+# Global download queue status
+download_queue: Dict[str, Dict] = {}
 
 app = FastAPI()
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "very-secret"))
@@ -66,6 +70,12 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login")
 
+@app.get("/api/queue")
+async def get_queue(request: Request):
+    if not is_logged_in(request):
+        return {"error": "Unauthorized"}
+    return download_queue
+
 @app.get("/search")
 async def search(request: Request, tags: str = "", pid: int = 0):
     if not is_logged_in(request):
@@ -73,22 +83,22 @@ async def search(request: Request, tags: str = "", pid: int = 0):
     posts = await Rule34API.get_posts(tags, pid)
     return templates.TemplateResponse(request, "search.html", {"posts": posts, "tags": tags, "pid": pid})
 
-@app.post("/download/bulk")
-async def download_bulk(request: Request, tags: str = Form(...), limit: int = Form(100)):
-    if not is_logged_in(request):
-        return {"error": "Unauthorized"}
-
+async def run_bulk_download(tags: str, limit: int, queue_id: str):
     posts = await Rule34API.get_posts(tags, limit=limit)
+    total = len(posts)
+    download_queue[queue_id]["total"] = total
+
     count = 0
     for post in posts:
         url = post.get('file_url')
-        if not url: continue
+        if not url:
+            count += 1
+            continue
 
         id = post.get('id')
-        ext = url[url.rfind('.'):]
+        ext = url[url.rfind('.'):] if '.' in url else ".jpg"
         filename = f"{id}{ext}"
 
-        # Determine folder
         meta_tags = {'high_res', 'digital_media', 'absurdres', 'animated', 'video'}
         post_tags = post.get('tags', '').split()
         folder = "unsorted"
@@ -100,10 +110,27 @@ async def download_bulk(request: Request, tags: str = Form(...), limit: int = Fo
         safe_folder = get_safe_path(DOWNLOAD_DIR, folder)
         path = safe_folder / filename
 
-        if await download_file(url, str(path)):
-            count += 1
+        await download_file(url, str(path))
+        count += 1
+        download_queue[queue_id]["current"] = count
 
-    return {"success": True, "count": count}
+    download_queue[queue_id]["status"] = "completed"
+
+@app.post("/download/bulk")
+async def download_bulk(request: Request, tags: str = Form(...), limit: int = Form(100)):
+    if not is_logged_in(request):
+        return {"error": "Unauthorized"}
+
+    queue_id = f"bulk_{tags}_{asyncio.get_event_loop().time()}"
+    download_queue[queue_id] = {
+        "status": "downloading",
+        "current": 0,
+        "total": 0,
+        "tags": tags
+    }
+
+    asyncio.create_task(run_bulk_download(tags, limit, queue_id))
+    return {"success": True, "queue_id": queue_id}
 
 @app.post("/download/single")
 async def download_single(request: Request, url: str = Form(...), filename: str = Form(...), tags: str = Form(...)):

@@ -161,6 +161,10 @@
     </header>
 
     <div class="container">
+        <div id="queue-status" style="display: none; background: #eef; border: 1px solid #77c; padding: 10px; margin-bottom: 10px;">
+            <strong>Downloads in progress:</strong>
+            <div id="queue-items"></div>
+        </div>
         {% block content %}{% endblock %}
     </div>
 
@@ -231,8 +235,6 @@
             formData.append('limit', limit);
 
             const btn = event.target;
-            const originalText = btn.innerText;
-            btn.innerText = 'Downloading...';
             btn.disabled = true;
 
             try {
@@ -242,15 +244,44 @@
                 });
                 const result = await response.json();
                 if (result.success) {
-                    alert('Downloaded ' + result.count + ' files.');
+                    alert('Bulk download started in background.');
+                    updateQueue();
                 } else {
-                    alert('Download failed');
+                    alert('Failed to start download');
+                    btn.disabled = false;
                 }
-            } finally {
-                btn.innerText = originalText;
+            } catch (e) {
+                alert('Error starting download');
                 btn.disabled = false;
             }
         }
+
+        async function updateQueue() {
+            const response = await fetch('/api/queue');
+            const queue = await response.json();
+            const container = document.getElementById('queue-status');
+            const list = document.getElementById('queue-items');
+
+            let hasActive = false;
+            list.innerHTML = '';
+
+            for (const [id, info] of Object.entries(queue)) {
+                if (info.status === 'downloading') {
+                    hasActive = true;
+                    const item = document.createElement('div');
+                    item.innerHTML = `Tags: ${info.tags} - ${info.current} / ${info.total}`;
+                    list.appendChild(item);
+                }
+            }
+
+            container.style.display = hasActive ? 'block' : 'none';
+            if (hasActive) {
+                setTimeout(updateQueue, 2000);
+            }
+        }
+
+        // Initial check
+        updateQueue();
     </script>
 </body>
 </html>
